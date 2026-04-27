@@ -1,5 +1,6 @@
 package com.trae.cli.controller;
 
+import com.trae.cli.annotation.PreventDuplicateSubmit;
 import com.trae.cli.common.Result;
 import com.trae.cli.dto.TaskCreateDTO;
 import com.trae.cli.dto.TaskUpdateDTO;
@@ -24,6 +25,7 @@ public class TaskController {
     private final TaskService taskService;
 
     @PostMapping
+    @PreventDuplicateSubmit(interval = 2000, message = "请不要频繁创建任务，请等待2秒后再试")
     public Result<Task> createTask(@Valid @RequestBody TaskCreateDTO dto) {
         Task task = taskService.createTask(dto);
         return Result.success(task, "任务创建成功");

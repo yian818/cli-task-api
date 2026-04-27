@@ -48,6 +48,31 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(result);
     }
 
+    @ExceptionHandler(DuplicateSubmitException.class)
+    public ResponseEntity<Result<Object>> handleDuplicateSubmitException(DuplicateSubmitException ex) {
+        log.warn("重复提交异常: {}", ex.getMessage());
+        Result<Object> result = Result.error(429, ex.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(result);
+    }
+
+    @ExceptionHandler(DuplicateTaskException.class)
+    public ResponseEntity<Result<Map<String, Object>>> handleDuplicateTaskException(DuplicateTaskException ex) {
+        log.warn("重复任务异常: 字段={}, 值={}", ex.getDuplicateField(), ex.getDuplicateValue());
+
+        Map<String, Object> errorDetails = new HashMap<>();
+        errorDetails.put("field", ex.getDuplicateField());
+        errorDetails.put("value", ex.getDuplicateValue());
+
+        Result<Map<String, Object>> result = Result.<Map<String, Object>>builder()
+                .code(409)
+                .message(ex.getMessage())
+                .data(errorDetails)
+                .timestamp(java.time.LocalDateTime.now())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(result);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Result<Map<String, String>>> handleValidationException(MethodArgumentNotValidException ex) {
         log.warn("参数校验失败: {}", ex.getMessage());

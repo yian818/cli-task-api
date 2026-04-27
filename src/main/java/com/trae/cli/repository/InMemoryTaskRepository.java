@@ -2,6 +2,7 @@ package com.trae.cli.repository;
 
 import com.trae.cli.entity.Task;
 import com.trae.cli.entity.TaskStatus;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Repository
 public class InMemoryTaskRepository implements TaskRepository {
 
@@ -57,5 +59,37 @@ public class InMemoryTaskRepository implements TaskRepository {
     @Override
     public long count() {
         return tasks.size();
+    }
+
+    @Override
+    public Optional<Task> findByName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        String normalizedName = name.trim();
+        return tasks.values().stream()
+                .filter(task -> normalizedName.equals(task.getName()))
+                .findFirst();
+    }
+
+    @Override
+    public Optional<Task> findByCommand(String command) {
+        if (command == null || command.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        String normalizedCommand = command.trim();
+        return tasks.values().stream()
+                .filter(task -> normalizedCommand.equals(task.getCommand()))
+                .findFirst();
+    }
+
+    @Override
+    public boolean existsByName(String name) {
+        return findByName(name).isPresent();
+    }
+
+    @Override
+    public boolean existsByCommand(String command) {
+        return findByCommand(command).isPresent();
     }
 }

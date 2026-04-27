@@ -4,6 +4,7 @@ import com.trae.cli.dto.TaskCreateDTO;
 import com.trae.cli.dto.TaskUpdateDTO;
 import com.trae.cli.entity.Task;
 import com.trae.cli.entity.TaskStatus;
+import com.trae.cli.exception.DuplicateTaskException;
 import com.trae.cli.exception.PermissionDeniedException;
 import com.trae.cli.exception.TaskNotFoundException;
 import com.trae.cli.repository.TaskRepository;
@@ -12,6 +13,7 @@ import com.trae.cli.service.TaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,10 +30,14 @@ public class TaskServiceImpl implements TaskService {
     public Task createTask(TaskCreateDTO dto) {
         log.info("创建任务: 任务名称={}, 命令={}", dto.getName(), maskSensitiveInfo(dto.getCommand()));
 
+        validateTaskCreateDTO(dto);
+
+        checkDuplicateTask(dto);
+
         Task task = Task.builder()
-                .name(dto.getName())
-                .description(dto.getDescription())
-                .command(dto.getCommand())
+                .name(dto.getName().trim())
+                .description(dto.getDescription() != null ? dto.getDescription().trim() : null)
+                .command(dto.getCommand().trim())
                 .status(TaskStatus.PENDING)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
@@ -41,6 +47,60 @@ public class TaskServiceImpl implements TaskService {
         log.info("任务创建成功: 任务ID={}", savedTask.getId());
 
         return savedTask;
+    }
+
+    private void validateTaskCreateDTO(TaskCreateDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("任务数据不能为空");
+        }
+
+        if (!StringUtils.hasText(dto.getName())) {
+            throw new IllegalArgumentException("任务名称不能为空");
+        }
+
+        if (!StringUtils.hasText(dto.getCommand())) {
+            throw new IllegalArgumentException("命令不能为空");
+        }
+
+        if (dto.getName().trim().length() > 100) {
+            throw new IllegalArgumentException("任务名称长度不能超过100个字符");
+        }
+
+        if (dto.getCommand().trim().length() > 2000) {
+            throw new IllegalArgumentException("命令长度不能超过2000个字符");
+        }
+
+        if (dto.getDescription() != null && dto.getDescription().length() > 500) {
+            throw new IllegalArgumentException("任务描述长度不能超过500个字符");
+        }
+    }
+
+    private void checkDuplicateTask(TaskCreateDTO dto) {
+        String name = dto.getName().trim();
+        String command = dto.getCommand().trim();
+
+        if (taskRepository.existsByName(name)) {
+            log.warn("检测到重复任务名称: {}", name);
+            throw new DuplicateTaskException(
+                    "任务名称 '" + name + "' 已存在，请使用其他名称",
+                    "name",
+                    name
+            );
+        }
+
+        if (taskRepository.existsByCommand(command)) {
+            Task existingTask = taskRepository.findByCommand(command).orElse(null);
+            if (existingTask != null && existingTask.getStatus() != TaskStatus.COMPLETED) {
+                log.warn("检测到重复命令: 任务ID={}, 状态={}", existingTask.getId(), existingTask.getStatus());
+                throw new DuplicateTaskException(
+                        "相同命令的任务已存在（任务ID: " + existingTask.getId() +
+                        "，状态: " + existingTask.getStatus() + "），" +
+                        "请先完成或删除该任务后再创建新任务",
+                        "command",
+                        command
+                );
+            }
+        }
     }
 
     @Override

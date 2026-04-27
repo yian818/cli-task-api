@@ -14,4 +14,9 @@ public interface TaskRepository {
     void deleteById(Long id);
     boolean existsById(Long id);
     long count();
+
+    Optional<Task> findByName(String name);
+    Optional<Task> findByCommand(String command);
+    boolean existsByName(String name);
+    boolean existsByCommand(String command);
 }
