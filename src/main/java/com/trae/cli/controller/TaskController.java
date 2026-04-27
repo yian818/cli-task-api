@@ -6,12 +6,16 @@ import com.trae.cli.dto.TaskUpdateDTO;
 import com.trae.cli.entity.Task;
 import com.trae.cli.entity.TaskStatus;
 import com.trae.cli.service.TaskService;
+import com.trae.cli.validation.ValidTaskId;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Validated
 @RestController
 @RequestMapping("/api/tasks")
 @RequiredArgsConstructor
@@ -26,9 +30,9 @@ public class TaskController {
     }
 
     @GetMapping("/{id}")
-    public Result<Task> getTaskById(@PathVariable Long id) {
+    public Result<Task> getTaskById(@PathVariable @ValidTaskId Long id) {
         Task task = taskService.getTaskById(id);
-        return Result.success(task);
+        return Result.success(task, "任务查询成功");
     }
 
     @GetMapping
@@ -37,15 +41,16 @@ public class TaskController {
         List<Task> tasks;
         if (status != null) {
             tasks = taskService.getTasksByStatus(status);
+            return Result.success(tasks, "按状态查询任务成功，共" + tasks.size() + "个任务");
         } else {
             tasks = taskService.getAllTasks();
+            return Result.success(tasks, "查询所有任务成功，共" + tasks.size() + "个任务");
         }
-        return Result.success(tasks);
     }
 
     @PutMapping("/{id}")
     public Result<Task> updateTask(
-            @PathVariable Long id,
+            @PathVariable @ValidTaskId Long id,
             @Valid @RequestBody TaskUpdateDTO dto) {
         Task task = taskService.updateTask(id, dto);
         return Result.success(task, "任务更新成功");
@@ -53,14 +58,14 @@ public class TaskController {
 
     @PatchMapping("/{id}/status")
     public Result<Task> updateTaskStatus(
-            @PathVariable Long id,
-            @RequestParam TaskStatus status) {
+            @PathVariable @ValidTaskId Long id,
+            @RequestParam @NotNull(message = "状态不能为空") TaskStatus status) {
         Task task = taskService.updateTaskStatus(id, status);
         return Result.success(task, "任务状态更新成功");
     }
 
     @DeleteMapping("/{id}")
-    public Result<Void> deleteTask(@PathVariable Long id) {
+    public Result<Void> deleteTask(@PathVariable @ValidTaskId Long id) {
         taskService.deleteTask(id);
         return Result.success(null, "任务删除成功");
     }
